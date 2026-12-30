@@ -64,6 +64,7 @@ python3 linux/ibus_singlish.py
 ```bash
 ./linux/uninstall.sh
 ```
+ **Disclaimer:** The Linux IBus wrapper and packaging scripts were put together with AI assistance and are provided as-is, without warranty or support. Use at your own risk—the maintainer isn't responsible for any issues on your system.
 
 ## License & Attribution
 
