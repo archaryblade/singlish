@@ -172,6 +172,9 @@ class SinglishEngine(IBus.Engine):
             pali_words=False,
         )
         self._session = LIB.liyamu_session_new(ctypes.byref(self._opts))
+        self._preedit_visible = False
+        self._lookup_visible = False
+        self._props_registered = False
         self._lookup_table = IBus.LookupTable.new(
             page_size=9,
             cursor_pos=0,
@@ -275,35 +278,59 @@ class SinglishEngine(IBus.Engine):
                     len(preedit),
                 )
                 self.update_preedit_text(text, len(preedit), True)
-            else:
+                self._preedit_visible = True
+            elif self._preedit_visible:
                 self.hide_preedit_text()
+                self._preedit_visible = False
 
-            self._lookup_table.clear()
             if cand_count > 0:
+                self._lookup_table.clear()
                 for i in range(cand_count):
                     word = _decode_cstr(resp.candidates[i])
                     self._lookup_table.append_candidate(IBus.Text.new_from_string(word))
                 self._lookup_table.set_cursor_pos(min(selected, cand_count - 1))
                 self.update_lookup_table(self._lookup_table, True)
-            else:
+                self._lookup_visible = True
+            elif self._lookup_visible:
+                self._lookup_table.clear()
                 self.hide_lookup_table()
+                self._lookup_visible = False
 
             return handled
         finally:
             LIB.liyamu_response_free(resp_ptr)
 
+    def _commit_if_composing(self) -> None:
+        if self._session and (self._preedit_visible or self._lookup_visible):
+            self._apply_response(LIB.liyamu_session_commit(self._session))
+
     def do_focus_in(self) -> None:
-        self.register_properties(self._prop_list)
+        if not self._props_registered:
+            self.register_properties(self._prop_list)
+            self._props_registered = True
 
     def do_focus_out(self) -> None:
+        # Avoid calling commit_text during focus_out (can wedge input focus on Wayland tab switches).
         if self._session:
-            self._apply_response(LIB.liyamu_session_commit(self._session))
+            LIB.liyamu_session_reset(self._session)
+        if self._preedit_visible:
+            self.hide_preedit_text()
+            self._preedit_visible = False
+        if self._lookup_visible:
+            self._lookup_table.clear()
+            self.hide_lookup_table()
+            self._lookup_visible = False
 
     def do_reset(self) -> None:
         if self._session:
             LIB.liyamu_session_reset(self._session)
-        self.hide_preedit_text()
-        self.hide_lookup_table()
+        if self._preedit_visible:
+            self.hide_preedit_text()
+            self._preedit_visible = False
+        if self._lookup_visible:
+            self._lookup_table.clear()
+            self.hide_lookup_table()
+            self._lookup_visible = False
 
     def do_candidate_clicked(self, index: int, button: int, state: int) -> None:
         if self._session:
@@ -345,31 +372,55 @@ class SinglishEngine(IBus.Engine):
         super_key = bool(state & (IBus.ModifierType.SUPER_MASK | IBus.ModifierType.META_MASK))
         altgr = bool(state & IBus.ModifierType.MOD5_MASK)
 
-        if super_key or (alt and not altgr):
-            self._apply_response(LIB.liyamu_session_commit(self._session))
+        # Let compositor/app shortcuts (Ctrl+Tab, Alt+Tab, Super+..., etc.) pass through cleanly.
+        if ctrl or super_key or (alt and not altgr):
+            self._commit_if_composing()
             return False
 
-        if keyval == IBus.KEY_space:
+        # Never swallow Tab or navigation keys when nothing is being composed.
+        is_composing = self._preedit_visible or self._lookup_visible
+
+        if keyval in (IBus.KEY_Tab, IBus.KEY_ISO_Left_Tab):
+            if not is_composing:
+                return False
+            kind, ch = KEY_TAB, 0
+        elif keyval == IBus.KEY_space:
+            if not is_composing:
+                return False
             kind, ch = KEY_SPACE, ord(" ")
         elif keyval == IBus.KEY_BackSpace:
+            if not is_composing:
+                return False
             kind, ch = KEY_BACKSPACE, 0
         elif keyval in (IBus.KEY_Return, IBus.KEY_KP_Enter):
+            if not is_composing:
+                return False
             kind, ch = KEY_ENTER, 0
-        elif keyval in (IBus.KEY_Tab, IBus.KEY_ISO_Left_Tab):
-            kind, ch = KEY_TAB, 0
         elif keyval == IBus.KEY_Escape:
+            if not is_composing:
+                return False
             kind, ch = KEY_ESCAPE, 0
         elif keyval == IBus.KEY_Left:
+            if not is_composing:
+                return False
             kind, ch = KEY_LEFT, 0
         elif keyval == IBus.KEY_Right:
+            if not is_composing:
+                return False
             kind, ch = KEY_RIGHT, 0
         elif keyval == IBus.KEY_Up:
+            if not is_composing:
+                return False
             kind, ch = KEY_UP, 0
         elif keyval == IBus.KEY_Down:
+            if not is_composing:
+                return False
             kind, ch = KEY_DOWN, 0
         elif 0x20 <= keyval <= 0x7E and not ctrl:
             kind, ch = KEY_CHAR, keyval
         else:
+            if not is_composing:
+                return False
             kind, ch = KEY_OTHER, 0
 
         resp_ptr = LIB.liyamu_session_key(self._session, kind, ch, altgr, ctrl)
