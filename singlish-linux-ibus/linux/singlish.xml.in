@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<component>
+    <name>org.freedesktop.IBus.Singlish</name>
+    <description>Singlish Sinhala Input Method</description>
+    <exec>/usr/bin/python3 @INSTALL_DIR@/ibus_singlish.py --ibus</exec>
+    <version>0.1.0</version>
+    <author>Singlish Linux (powered by liyamu-core, GPL-3.0-or-later)</author>
+    <license>GPL-3.0-or-later</license>
+    <textdomain>singlish</textdomain>
+    <engines>
+        <engine>
+            <name>singlish</name>
+            <language>si</language>
+            <license>GPL-3.0-or-later</license>
+            <author>Singlish Linux (powered by liyamu-core, GPL-3.0-or-later)</author>
+            <layout>us</layout>
+            <longname>Singlish (Sinhala)</longname>
+            <description>Offline Sinhala keyboard: Singlish, Wijesekara, Helakuru keys</description>
+            <rank>50</rank>
+            <symbol>සි</symbol>
+        </engine>
+    </engines>
+</component>

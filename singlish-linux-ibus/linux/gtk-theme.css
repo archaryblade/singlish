@@ -1,0 +1,28 @@
+/* BEGIN SINGLISH IBUS CSS */
+/* macOS-style candidate popup for IBus with Noto Sans Sinhala UI */
+#IBusCandidate {
+    background-color: rgba(30, 30, 34, 0.94);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    border-radius: 10px;
+    padding: 4px;
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
+    font-family: "Noto Sans Sinhala UI", "Noto Sans Sinhala", sans-serif;
+    font-size: 13pt;
+}
+
+#IBusCandidate label {
+    color: rgba(245, 245, 247, 0.92);
+    padding: 3px 8px;
+    border-radius: 6px;
+}
+
+#IBusCandidate *:selected {
+    background-color: #0a84ff;
+    color: #ffffff;
+    border-radius: 6px;
+}
+
+#IBusCandidate .horizontal {
+    border-spacing: 2px;
+}
+/* END SINGLISH IBUS CSS */
